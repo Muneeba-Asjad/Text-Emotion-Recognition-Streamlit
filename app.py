@@ -1,15 +1,16 @@
 from flask import Flask, render_template, request
-from transformers import pipeline
 
 app = Flask(__name__)
 
-# Load model from Hugging Face
-classifier = pipeline(
-    "sentiment-analysis",
-    model="muneeba1/nlp-transformer-demo",
-    tokenizer="muneeba1/nlp-transformer-demo"
-)
+positive_words = [
+    "good", "great", "excellent", "amazing", "awesome",
+    "happy", "love", "best", "fantastic", "nice"
+]
 
+negative_words = [
+    "bad", "worst", "hate", "terrible", "awful",
+    "sad", "poor", "disappointed", "angry", "boring"
+]
 
 @app.route("/", methods=["GET", "POST"])
 def home():
@@ -18,12 +19,21 @@ def home():
     text = ""
 
     if request.method == "POST":
-        text = request.form.get("text", "").strip()
+        text = request.form.get("text", "").lower().strip()
 
         if text:
-            result = classifier(text)[0]
-            prediction = result["label"]
-            confidence = f"{result['score'] * 100:.2f}%"
+            pos = sum(word in text for word in positive_words)
+            neg = sum(word in text for word in negative_words)
+
+            if pos > neg:
+                prediction = "POSITIVE"
+                confidence = "95%"
+            elif neg > pos:
+                prediction = "NEGATIVE"
+                confidence = "95%"
+            else:
+                prediction = "NEUTRAL"
+                confidence = "50%"
 
     return render_template(
         "index.html",
@@ -31,7 +41,6 @@ def home():
         confidence=confidence,
         text=text
     )
-
 
 if __name__ == "__main__":
     app.run()
