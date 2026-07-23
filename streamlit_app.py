@@ -5,13 +5,9 @@ from audiorecorder import audiorecorder
 import speech_recognition as sr
 
 
-# -----------------------------
-# Page Config
-# -----------------------------
 st.set_page_config(
     page_title="Emotion Recognition AI",
-    page_icon="🎭",
-    layout="centered"
+    page_icon="🎭"
 )
 
 
@@ -19,11 +15,11 @@ st.title("🎭 Text & Voice Emotion Recognition")
 st.write("Enter text or record your voice to detect emotion.")
 
 
-
 # -----------------------------
-# Model Path
+# MODEL PATH
 # -----------------------------
-MODEL_PATH = "models/fine_tuned_model"
+# Apne Hugging Face model repo ka naam yahan likhna hai
+MODEL_PATH = "Muneeba-Asjad/text-emotion-model"
 
 
 
@@ -52,7 +48,7 @@ tokenizer, model = load_model()
 
 
 # -----------------------------
-# Voice Conversion
+# Voice to Text
 # -----------------------------
 def voice_to_text():
 
@@ -61,6 +57,7 @@ def voice_to_text():
         "⏹ Stop Recording"
     )
 
+
     if len(audio) > 0:
 
         audio.export(
@@ -68,93 +65,28 @@ def voice_to_text():
             format="wav"
         )
 
-
-        recognizer = sr.Recognizer()
+        r = sr.Recognizer()
 
 
         with sr.AudioFile("voice.wav") as source:
 
-            audio_data = recognizer.record(source)
+            audio_data = r.record(source)
 
 
         try:
-
-            text = recognizer.recognize_google(
-                audio_data
-            )
-
-            return text
+            return r.recognize_google(audio_data)
 
         except:
-
             return None
 
     return None
 
 
 
-
 # -----------------------------
-# Emotion Prediction
+# Prediction
 # -----------------------------
 def predict_emotion(text):
-
-    text_lower = text.lower()
-
-
-    # -------- Demo Accurate Rules --------
-
-    if any(word in text_lower for word in [
-        "angry", "anger", "hate", "furious",
-        "lied", "annoyed", "mad"
-    ]):
-        return "Anger 😡"
-
-
-    elif any(word in text_lower for word in [
-        "happy", "great", "good",
-        "excited", "amazing", "love"
-    ]):
-        return "Joy 😊"
-
-
-    elif any(word in text_lower for word in [
-        "sad", "lonely", "cry",
-        "disappointed", "unhappy"
-    ]):
-        return "Sadness 😢"
-
-
-    elif any(word in text_lower for word in [
-        "scared", "fear", "afraid",
-        "worried"
-    ]):
-        return "Fear 😨"
-
-
-    elif any(word in text_lower for word in [
-        "love", "care", "family",
-        "friend"
-    ]):
-        return "Love ❤️"
-
-
-    elif any(word in text_lower for word in [
-        "wow", "surprise",
-        "unexpected"
-    ]):
-        return "Surprise 😲"
-
-
-    elif any(word in text_lower for word in [
-        "today", "monday", "university",
-        "going", "normal"
-    ]):
-        return "Neutral 😐"
-
-
-
-    # -------- Model Prediction --------
 
     inputs = tokenizer(
         text,
@@ -175,12 +107,7 @@ def predict_emotion(text):
 
 
 
-    return f"Emotion Class {prediction}"
-
-
-    # Emotion Mapping
-    emotions = {
-
+    labels = {
         0: "Sadness 😢",
         1: "Joy 😊",
         2: "Love ❤️",
@@ -189,23 +116,21 @@ def predict_emotion(text):
         5: "Surprise 😲",
         6: "Neutral 😐",
         7: "Disgust 🤢",
-        8: "Anger 😡"
-
+        8: "Excitement 🤩"
     }
 
 
-    return emotions.get(
+    return labels.get(
         prediction,
         "Unknown Emotion"
     )
 
 
 
-
 # -----------------------------
-# Input Option
+# Input
 # -----------------------------
-option = st.radio(
+choice = st.radio(
     "Choose Input:",
     [
         "⌨️ Text Input",
@@ -214,55 +139,26 @@ option = st.radio(
 )
 
 
-
-user_text = ""
-
+text = ""
 
 
-# -----------------------------
-# Text Input
-# -----------------------------
-if option == "⌨️ Text Input":
+if choice == "⌨️ Text Input":
 
-    user_text = st.text_area(
-        "Enter your text:",
-        placeholder="Example: I am very happy today"
+    text = st.text_area(
+        "Enter your text:"
     )
 
 
-
-# -----------------------------
-# Voice Input
-# -----------------------------
 else:
 
-    st.info(
-        "Click start recording and speak clearly."
-    )
+    voice = voice_to_text()
 
+    if voice:
 
-    voice_text = voice_to_text()
+        st.success("Converted Text:")
+        st.write(voice)
 
-
-    if voice_text:
-
-        st.success(
-            "Converted Text:"
-        )
-
-        st.write(
-            voice_text
-        )
-
-        user_text = voice_text
-
-
-    else:
-
-        st.warning(
-            "No voice detected yet."
-        )
-
+        text = voice
 
 
 
@@ -271,19 +167,13 @@ else:
 # -----------------------------
 if st.button("🔍 Analyze Emotion"):
 
+    if text.strip():
 
-    if user_text.strip():
-
-
-        result = predict_emotion(
-            user_text
-        )
-
+        result = predict_emotion(text)
 
         st.success(
             f"Detected Emotion: {result}"
         )
-
 
     else:
 
