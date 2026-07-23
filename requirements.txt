@@ -1,2 +1,8 @@
-Flask==3.1.1
-gunicorn
+streamlit
+torch
+transformers
+tokenizers
+safetensors
+SpeechRecognition
+streamlit-audiorecorder
+pydub
