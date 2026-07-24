@@ -4,52 +4,38 @@ from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from audiorecorder import audiorecorder
 import speech_recognition as sr
 
-
+# -----------------------------------
+# Page Config
+# -----------------------------------
 st.set_page_config(
     page_title="Emotion Recognition AI",
-    page_icon="🎭"
+    page_icon="🎭",
+    layout="centered"
 )
-
 
 st.title("🎭 Text & Voice Emotion Recognition")
 st.write("Enter text or record your voice to detect emotion.")
 
+# -----------------------------------
+# Hugging Face Model
+# -----------------------------------
+MODEL_PATH = "muneeba1/text_emotion_model"
 
-# -----------------------------
-# MODEL PATH
-# -----------------------------
-# Apne Hugging Face model repo ka naam yahan likhna hai
-MODEL_PATH = "Muneeba-Asjad/text-emotion-model"
-
-
-
-# -----------------------------
+# -----------------------------------
 # Load Model
-# -----------------------------
+# -----------------------------------
 @st.cache_resource
 def load_model():
-
-    tokenizer = AutoTokenizer.from_pretrained(
-        MODEL_PATH
-    )
-
-    model = AutoModelForSequenceClassification.from_pretrained(
-        MODEL_PATH
-    )
-
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
+    model = AutoModelForSequenceClassification.from_pretrained(MODEL_PATH)
     model.eval()
-
     return tokenizer, model
-
-
 
 tokenizer, model = load_model()
 
-
-
-# -----------------------------
+# -----------------------------------
 # Voice to Text
-# -----------------------------
+# -----------------------------------
 def voice_to_text():
 
     audio = audiorecorder(
@@ -57,55 +43,41 @@ def voice_to_text():
         "⏹ Stop Recording"
     )
 
-
     if len(audio) > 0:
 
-        audio.export(
-            "voice.wav",
-            format="wav"
-        )
+        audio.export("voice.wav", format="wav")
 
-        r = sr.Recognizer()
-
+        recognizer = sr.Recognizer()
 
         with sr.AudioFile("voice.wav") as source:
-
-            audio_data = r.record(source)
-
+            audio_data = recognizer.record(source)
 
         try:
-            return r.recognize_google(audio_data)
+            text = recognizer.recognize_google(audio_data)
+            return text
 
-        except:
-            return None
+        except Exception:
+            st.error("Could not recognize voice.")
+            return ""
 
-    return None
+    return ""
 
-
-
-# -----------------------------
-# Prediction
-# -----------------------------
+# -----------------------------------
+# Predict Emotion
+# -----------------------------------
 def predict_emotion(text):
 
     inputs = tokenizer(
         text,
         return_tensors="pt",
         truncation=True,
-        padding=True
+        padding=True,
+        max_length=128
     )
 
-
     with torch.no_grad():
-
-        output = model(**inputs)
-
-        prediction = torch.argmax(
-            output.logits,
-            dim=1
-        ).item()
-
-
+        outputs = model(**inputs)
+        prediction = torch.argmax(outputs.logits, dim=1).item()
 
     labels = {
         0: "Sadness 😢",
@@ -119,64 +91,47 @@ def predict_emotion(text):
         8: "Excitement 🤩"
     }
 
+    return labels.get(prediction, "Unknown Emotion")
 
-    return labels.get(
-        prediction,
-        "Unknown Emotion"
-    )
-
-
-
-# -----------------------------
-# Input
-# -----------------------------
+# -----------------------------------
+# Input Selection
+# -----------------------------------
 choice = st.radio(
-    "Choose Input:",
+    "Choose Input",
     [
         "⌨️ Text Input",
         "🎤 Voice Input"
     ]
 )
 
-
 text = ""
-
 
 if choice == "⌨️ Text Input":
 
     text = st.text_area(
-        "Enter your text:"
+        "Enter your text"
     )
-
 
 else:
 
     voice = voice_to_text()
 
     if voice:
-
-        st.success("Converted Text:")
+        st.success("Converted Text")
         st.write(voice)
-
         text = voice
 
-
-
-# -----------------------------
-# Button
-# -----------------------------
+# -----------------------------------
+# Analyze Button
+# -----------------------------------
 if st.button("🔍 Analyze Emotion"):
 
     if text.strip():
 
-        result = predict_emotion(text)
+        emotion = predict_emotion(text)
 
-        st.success(
-            f"Detected Emotion: {result}"
-        )
+        st.success(f"Detected Emotion: {emotion}")
 
     else:
 
-        st.error(
-            "Please enter text or record voice."
-        )
+        st.warning("Please enter text or record your voice.")

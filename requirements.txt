@@ -1,8 +1,8 @@
 streamlit
 torch
 transformers
-tokenizers
-safetensors
 SpeechRecognition
 streamlit-audiorecorder
-pydub
+soundfile
+safetensors
+sentencepiece
