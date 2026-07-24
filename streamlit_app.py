@@ -1,8 +1,11 @@
 import streamlit as st
 import torch
+import torch.nn.functional as F
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from audiorecorder import audiorecorder
 import speech_recognition as sr
+import tempfile
+import os
 
 # -----------------------------------
 # Page Config
@@ -37,28 +40,42 @@ tokenizer, model = load_model()
 # Voice to Text
 # -----------------------------------
 def voice_to_text():
-
     audio = audiorecorder(
         "🎤 Start Recording",
         "⏹ Stop Recording"
     )
 
-    if len(audio) > 0:
+    if len(audio) == 0:
+        return ""
 
-        audio.export("voice.wav", format="wav")
+    st.audio(audio.export().read(), format="audio/wav")
 
-        recognizer = sr.Recognizer()
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp_file:
+        audio.export(tmp_file.name, format="wav")
+        temp_audio = tmp_file.name
 
-        with sr.AudioFile("voice.wav") as source:
+    recognizer = sr.Recognizer()
+
+    try:
+        with sr.AudioFile(temp_audio) as source:
+            recognizer.adjust_for_ambient_noise(source, duration=0.5)
             audio_data = recognizer.record(source)
 
-        try:
-            text = recognizer.recognize_google(audio_data)
-            return text
+        text = recognizer.recognize_google(audio_data)
+        return text
 
-        except Exception:
-            st.error("Could not recognize voice.")
-            return ""
+    except sr.UnknownValueError:
+        st.error("❌ Could not understand your voice.")
+
+    except sr.RequestError:
+        st.error("❌ Speech Recognition service is unavailable.")
+
+    except Exception as e:
+        st.error(f"❌ Error: {e}")
+
+    finally:
+        if os.path.exists(temp_audio):
+            os.remove(temp_audio)
 
     return ""
 
@@ -77,31 +94,23 @@ def predict_emotion(text):
 
     with torch.no_grad():
         outputs = model(**inputs)
-        prediction = torch.argmax(outputs.logits, dim=1).item()
 
-    labels = {
-        0: "Sadness 😢",
-        1: "Joy 😊",
-        2: "Love ❤️",
-        3: "Anger 😡",
-        4: "Fear 😨",
-        5: "Surprise 😲",
-        6: "Neutral 😐",
-        7: "Disgust 🤢",
-        8: "Excitement 🤩"
-    }
+    probabilities = F.softmax(outputs.logits, dim=1)
 
-    return labels.get(prediction, "Unknown Emotion")
+    prediction = torch.argmax(probabilities, dim=1).item()
+
+    confidence = probabilities[0][prediction].item() * 100
+
+    label = model.config.id2label.get(prediction, f"Class {prediction}")
+
+    return label, confidence
 
 # -----------------------------------
 # Input Selection
 # -----------------------------------
 choice = st.radio(
     "Choose Input",
-    [
-        "⌨️ Text Input",
-        "🎤 Voice Input"
-    ]
+    ["⌨️ Text Input", "🎤 Voice Input"]
 )
 
 text = ""
@@ -109,7 +118,9 @@ text = ""
 if choice == "⌨️ Text Input":
 
     text = st.text_area(
-        "Enter your text"
+        "Enter your text",
+        height=150,
+        placeholder="Type something here..."
     )
 
 else:
@@ -117,20 +128,21 @@ else:
     voice = voice_to_text()
 
     if voice:
-        st.success("Converted Text")
+        st.success("✅ Speech Converted to Text")
         st.write(voice)
         text = voice
 
 # -----------------------------------
-# Analyze Button
+# Analyze
 # -----------------------------------
-if st.button("🔍 Analyze Emotion"):
+if st.button("🔍 Analyze Emotion", use_container_width=True):
 
     if text.strip():
 
-        emotion = predict_emotion(text)
+        emotion, confidence = predict_emotion(text)
 
-        st.success(f"Detected Emotion: {emotion}")
+        st.success(f"🎭 Emotion : **{emotion}**")
+        st.info(f"📊 Confidence : **{confidence:.2f}%**")
 
     else:
 
